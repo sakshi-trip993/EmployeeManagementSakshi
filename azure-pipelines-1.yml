@@ -17,32 +17,47 @@ stages:
   - job: BuildJob
     steps:
 
+    # Install .NET SDK
     - task: UseDotNet@2
       inputs:
         packageType: 'sdk'
         version: '10.x'
 
-    # Find actual project file location
-    - script: dir /s /b *.csproj
-      displayName: 'Find Project Files'
+    # Check repository files and locate project file
+    - powershell: |
+        Write-Host "===== Repository Root ====="
+        Get-Location
 
-    # Restore
+        Write-Host "===== All Files and Folders ====="
+        Get-ChildItem "$(Build.SourcesDirectory)" -Force
+
+        Write-Host "===== All CSPROJ Files ====="
+        Get-ChildItem "$(Build.SourcesDirectory)" -Recurse -File -Filter "*.csproj" |
+          ForEach-Object { Write-Host $_.FullName }
+
+        Write-Host "===== Git Tracked CSPROJ Files ====="
+        git -C "$(Build.SourcesDirectory)" ls-files "*.csproj"
+      displayName: 'Check Repository Files'
+
+    # Restore NuGet packages
     - script: dotnet restore EmployeeAPI.csproj
       displayName: 'Restore'
 
-    # Build
+    # Build project
     - script: dotnet build EmployeeAPI.csproj --configuration $(buildConfiguration) --no-restore
       displayName: 'Build'
 
-    # Publish
+    # Publish project
     - script: dotnet publish EmployeeAPI.csproj -c Release -o $(Build.ArtifactStagingDirectory)
       displayName: 'Publish'
 
+    # Publish build artifacts
     - task: PublishBuildArtifacts@1
       inputs:
         PathtoPublish: '$(Build.ArtifactStagingDirectory)'
         ArtifactName: 'drop'
         publishLocation: 'Container'
+
 
 # STAGE 2 - DEPLOY
 - stage: Deploy
@@ -51,6 +66,7 @@ stages:
   - job: DeployJob
     steps:
 
+    # Download build artifacts
     - task: DownloadBuildArtifacts@1
       inputs:
         buildType: 'current'
@@ -58,6 +74,7 @@ stages:
         artifactName: 'drop'
         downloadPath: '$(System.ArtifactsDirectory)'
 
+    # Deploy to Azure Web App
     - task: AzureWebApp@1
       inputs:
         azureSubscription: 'EmployeeManagementConnection'
