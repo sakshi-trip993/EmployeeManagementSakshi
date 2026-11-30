@@ -1,3 +1,4 @@
+
 trigger:
 - main
 
@@ -21,12 +22,19 @@ stages:
         packageType: 'sdk'
         version: '10.x'
 
+    # Find actual project file location
+    - script: dir /s /b *.csproj
+      displayName: 'Find Project Files'
+
+    # Restore
     - script: dotnet restore EmployeeAPI.csproj
       displayName: 'Restore'
 
+    # Build
     - script: dotnet build EmployeeAPI.csproj --configuration $(buildConfiguration) --no-restore
       displayName: 'Build'
 
+    # Publish
     - script: dotnet publish EmployeeAPI.csproj -c Release -o $(Build.ArtifactStagingDirectory)
       displayName: 'Publish'
 
@@ -35,7 +43,6 @@ stages:
         PathtoPublish: '$(Build.ArtifactStagingDirectory)'
         ArtifactName: 'drop'
         publishLocation: 'Container'
-
 
 # STAGE 2 - DEPLOY
 - stage: Deploy
